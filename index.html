@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Student bus pass</title>
+<meta name="claude:search" content="A phone-sized student bus pass system with two roles. Students create an account, log in, apply for a pass, follow the application status and show a digital pass with a QR code. An admin logs in to approve or reject applications and verify pass numbers. Looks like a paper bus ticket. Also called a bus pass portal or transit pass management project.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14213d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bus Pass">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* layout idea: one phone column, ticket-style cards, role-based bottom tab bar */
+:root{
+  --bg:#f3efe4; --card:#fffdf7; --ink:#14213d; --muted:#5b6478;
+  --accent:#e8a100; --accent-ink:#14213d; --line:#d9d2bf;
+  --ok:#1b7f4b; --warn:#b45309; --bad:#b42318;
+  --ok-bg:#dff3e7; --warn-bg:#fdecc8; --bad-bg:#fbe0dd;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Barlow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1626; --card:#18233a; --ink:#f2eee2; --muted:#9aa5bd; --line:#2d3b58;
+  --ok:#6fdc9f; --warn:#f6c05a; --bad:#ff8f84;
+  --ok-bg:#15392a; --warn-bg:#3d2f10; --bad-bg:#45201d; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1626; --card:#18233a; --ink:#f2eee2; --muted:#9aa5bd; --line:#2d3b58;
+  --ok:#6fdc9f; --warn:#f6c05a; --bad:#ff8f84;
+  --ok-bg:#15392a; --warn-bg:#3d2f10; --bad-bg:#45201d; color-scheme:dark;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;
+  padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:480px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 14px}
+header.top h1{font-family:var(--display);font-size:32px;letter-spacing:.02em;text-transform:uppercase;margin:0;line-height:1}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);text-align:right}
+.who b{display:block;color:var(--ink);font-size:14px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h2{font-family:var(--display);font-size:24px;text-transform:uppercase;letter-spacing:.03em;margin:0;text-wrap:balance}
+.hint{color:var(--muted);font-size:14px;margin:0}
+.col{display:flex;flex-direction:column;gap:14px}
+form.f,.panel{display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px;text-transform:none;letter-spacing:0;font-weight:400;width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{font:inherit;font-weight:600;font-size:16px;min-height:48px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn.alt{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.small{min-height:40px;font-size:14px;padding:0 14px}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.danger{background:transparent;border:1.5px solid var(--bad);color:var(--bad)}
+.err{color:var(--bad);font-size:14px;margin:0;min-height:1.2em}
+.okmsg{color:var(--ok);font-size:14px;font-weight:600;margin:0}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{font:inherit;font-family:var(--display);font-size:17px;letter-spacing:.04em;text-transform:uppercase;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.seg button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.demo{font-size:13px;color:var(--muted);background:var(--warn-bg);border-radius:10px;padding:10px 12px;margin:0}
+</style>
+<div class="wrap">
+  <header class="top"><h1>Student bus pass</h1><div class="who" id="who"></div></header>
+  <main id="main" class="col"></main>
+</div>
+<nav id="tabs" class="tabs" role="tablist" hidden></nav>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs[hidden]{display:none}
+nav.tabs button{flex:1;font:inherit;font-family:var(--display);font-size:19px;letter-spacing:.05em;text-transform:uppercase;min-height:60px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-top:4px solid transparent;position:relative}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--accent)}
+nav.tabs button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+nav.tabs .badge{position:absolute;top:6px;margin-left:4px;background:var(--bad);color:#fff;border-radius:99px;font-family:var(--body);font-size:12px;font-weight:600;padding:1px 7px;letter-spacing:0}
+.ticket{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.t-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;background:var(--ink);color:var(--bg)}
+.t-head b{font-family:var(--display);font-size:22px;letter-spacing:.06em}
+.t-body{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.route{display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:26px;line-height:1.05;text-transform:uppercase}
+.route i{flex:1;border-top:2px dashed var(--line);min-width:20px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:14px;margin:0}
+.meta dt{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.meta dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.perf{border-top:2px dashed var(--line);margin:0 12px}
+.t-foot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px}
+.reject-box{display:none;flex-direction:column;gap:8px;padding:0 16px 14px}
+.reject-box.on{display:flex}
+.types{display:grid;grid-template-columns:1fr;gap:10px}
+.types label{flex-direction:row;align-items:center;padding:0;text-transform:none;letter-spacing:0;color:var(--ink);font-size:16px}
+.types input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.types .opt{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.types .opt b{font-family:var(--display);font-size:21px;text-transform:uppercase;letter-spacing:.03em}
+.types .opt span{font-size:14px;color:var(--muted);font-weight:400}
+.types input:checked + .opt{border-color:var(--accent);background:var(--warn-bg)}
+.types input:focus-visible + .opt{outline:3px solid var(--accent);outline-offset:1px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.steps li{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+.steps li b{color:var(--ink);font-weight:500;text-align:right}
+.dpass .qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:12px;margin:0 auto;width:fit-content}
+.dpass .big{font-family:var(--display);font-size:34px;line-height:1;text-transform:uppercase}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);text-align:center}
+.stamp{font-family:var(--display);font-size:20px;letter-spacing:.08em;text-align:center;padding:6px;border-radius:10px}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var KEY="buspass.v2";
+var PLANS=[
+  {k:"m1",name:"1 month",days:30},
+  {k:"m3",name:"3 months",days:90},
+  {k:"m6",name:"6 months",days:180}
+];
+var data={users:[],apps:[],nextUser:1,nextApp:1,nextPass:1,session:null};
+var me=null, authTab="student", tab="", clockTimer=null, flash="";
+
+/* ---------- storage ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+function loadData(){try{var s=localStorage.getItem(KEY);if(s)data=JSON.parse(s);}catch(e){}}
+
+/* ---------- helpers ---------- */
+function pad(n){return String(n).padStart(2,"0");}
+function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function parse(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return iso(d);}
+function diffDays(a,b){return Math.round((parse(b)-parse(a))/86400000);}
+function fmt(s){return parse(s).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}
+function fmtTime(ts){return new Date(ts).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function $(i){return document.getElementById(i);}
+function val(i){return $(i).value.trim();}
+function plan(k){return PLANS.find(function(p){return p.k===k;})||PLANS[0];}
+
+async function hashPw(pw,salt){
+  try{
+    var b=new TextEncoder().encode(salt+":"+pw);
+    var d=await crypto.subtle.digest("SHA-256",b);
+    return Array.from(new Uint8Array(d)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+  }catch(e){return "plain:"+salt+":"+pw;}
+}
+function normName(n){return String(n).toLowerCase().replace(/\s+/g," ").trim();}
+function newSalt(){return Math.random().toString(36).slice(2)+Date.now().toString(36);}
+
+async function ensureAdmin(){
+  if(data.users.some(function(u){return u.role==="admin";}))return;
+  var salt=newSalt();
+  data.users.push({id:data.nextUser++,role:"admin",name:"Transport Office",username:"admin",salt:salt,hash:await hashPw("admin123",salt)});
+  save();
+}
+
+/* ---------- pass status ---------- */
+function appPill(a){
+  if(a.status==="PENDING")return {cls:"warn",text:"Pending"};
+  if(a.status==="REJECTED")return {cls:"bad",text:"Rejected"};
+  return {cls:"ok",text:"Approved"};
+}
+function passState(a){
+  var t=iso(new Date());
+  if(a.status!=="APPROVED")return {cls:"bad",text:"No pass",msg:"Not approved."};
+  if(t<a.validFrom)return {cls:"warn",text:"Starts "+fmt(a.validFrom),msg:"Not valid yet. Starts "+fmt(a.validFrom)+"."};
+  if(t>a.validTo)return {cls:"bad",text:"Expired",msg:"Expired on "+fmt(a.validTo)+"."};
+  var left=diffDays(t,a.validTo)+1;
+  return {cls:"ok",text:"Valid",msg:"Valid. "+left+" day"+(left>1?"s":"")+" left including today."};
+}
+function userOf(id){return data.users.find(function(u){return u.id===id;});}
+
+/* ---------- shared card ---------- */
+function appCard(a,opts){
+  opts=opts||{};
+  var p=appPill(a);
+  var h='<article class="ticket" data-id="'+a.id+'"><div class="t-head"><b>'+(a.passNo?esc(a.passNo):"APP-"+pad(a.id))+'</b><span class="pill '+p.cls+'">'+p.text+'</span></div>'+
+  '<div class="t-body"><div class="route"><span>'+esc(a.from)+'</span><i></i><span>'+esc(a.to)+'</span></div>'+
+  '<dl class="meta"><div><dt>Student</dt><dd>'+esc(a.name)+'</dd></div><div><dt>College</dt><dd>'+esc(a.college)+'</dd></div>'+
+  '<div><dt>Plan</dt><dd>'+esc(plan(a.plan).name)+'</dd></div>'+
+  '<div><dt>'+(a.status==="APPROVED"?"Valid":"Start date")+'</dt><dd>'+(a.status==="APPROVED"?fmt(a.validFrom)+" to "+fmt(a.validTo):fmt(a.start))+'</dd></div></dl>'+
+  (opts.timeline?'<ul class="steps"><li>Applied<b>'+fmtTime(a.appliedAt)+'</b></li>'+
+    (a.decidedAt?'<li>'+(a.status==="APPROVED"?"Approved":"Rejected")+'<b>'+fmtTime(a.decidedAt)+'</b></li>':'<li>Decision<b>Waiting for admin</b></li>')+
+    (a.status==="REJECTED"?'<li>Reason<b>'+esc(a.reason)+'</b></li>':'')+'</ul>':'')+
+  '</div>';
+  if(opts.actions&&a.status==="PENDING"){
+    h+='<div class="perf"></div><div class="t-foot"><button class="btn small ok" data-act="approve">Approve</button><button class="btn small danger" data-act="reject-open">Reject</button></div>'+
+    '<div class="reject-box"><input class="reason" placeholder="Reason for rejecting" aria-label="Reason for rejecting"><button class="btn small danger" data-act="reject-go">Confirm reject</button></div>';
+  }
+  return h+'</article>';
+}
+
+/* ---------- screens ---------- */
+function setTabs(items){
+  var el=$("tabs");
+  if(!items){el.hidden=true;el.innerHTML="";return;}
+  el.hidden=false;
+  el.innerHTML=items.map(function(t){
+    return '<button role="tab" data-tab="'+t.k+'" aria-selected="'+(tab===t.k)+'">'+t.label+(t.badge?'<span class="badge">'+t.badge+'</span>':"")+'</button>';
+  }).join("");
+}
+function render(){
+  clearInterval(clockTimer);
+  var who=$("who");
+  if(!me){
+    who.innerHTML="";setTabs(null);renderAuth();return;
+  }
+  who.innerHTML='<div><b>'+esc(me.name)+'</b>'+(me.role==="admin"?"Admin":"Student")+'</div><button class="btn small alt" data-act="logout">Log out</button>';
+  if(me.role==="admin")renderAdmin();else renderStudent();
+}
+
+/* auth */
+var BUS='<svg viewBox="0 0 400 190" role="img" aria-label="A yellow city bus driving on a road" style="width:100%;height:auto;display:block">'+
+'<defs>'+
+'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb7e6"/><stop offset="1" stop-color="#e6f3fb"/></linearGradient>'+
+'<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd84d"/><stop offset=".55" stop-color="#f5b800"/><stop offset="1" stop-color="#d98f00"/></linearGradient>'+
+'<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd0ee"/><stop offset=".5" stop-color="#4a7ea3"/><stop offset="1" stop-color="#27465f"/></linearGradient>'+
+'<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4f5c"/><stop offset="1" stop-color="#2b2e37"/></linearGradient>'+
+'<radialGradient id="rim" cx=".4" cy=".4" r=".7"><stop offset="0" stop-color="#f4f4f6"/><stop offset="1" stop-color="#8d909a"/></radialGradient>'+
+'<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff7c9" stop-opacity=".9"/><stop offset="1" stop-color="#fff7c9" stop-opacity="0"/></radialGradient>'+
+'</defs>'+
+'<rect width="400" height="190" fill="url(#sky)"/>'+
+'<circle cx="338" cy="38" r="17" fill="#fff3b0"/>'+
+'<g fill="#fff" opacity=".85"><ellipse cx="70" cy="34" rx="30" ry="9"/><ellipse cx="92" cy="28" rx="20" ry="9"/><ellipse cx="210" cy="24" rx="26" ry="7"/></g>'+
+'<g fill="#a9c3d6"><rect x="10" y="84" width="34" height="62"/><rect x="48" y="70" width="28" height="76"/><rect x="80" y="92" width="38" height="54"/><rect x="262" y="78" width="30" height="68"/><rect x="296" y="90" width="42" height="56"/><rect x="342" y="66" width="30" height="80"/></g>'+
+'<g fill="#8eaec6"><rect x="16" y="92" width="6" height="8"/><rect x="28" y="92" width="6" height="8"/><rect x="54" y="80" width="6" height="8"/><rect x="64" y="80" width="6" height="8"/><rect x="348" y="76" width="6" height="8"/><rect x="360" y="76" width="6" height="8"/></g>'+
+'<rect x="0" y="146" width="400" height="44" fill="url(#road)"/>'+
+'<rect x="0" y="144" width="400" height="4" fill="#c9ccd4"/>'+
+'<path d="M10 172h40M76 172h40M142 172h40M208 172h40M274 172h40M340 172h40" stroke="#f3efe4" stroke-width="3" stroke-linecap="round"/>'+
+'<ellipse cx="190" cy="158" rx="168" ry="7" fill="#000" opacity=".3"/>'+
+'<path d="M30 70Q30 50 48 50H318Q338 50 346 72L358 108Q361 124 346 126H46Q30 126 30 110Z" fill="url(#body)" stroke="#6b4a00" stroke-width="2"/>'+
+'<rect x="46" y="42" width="52" height="9" rx="3" fill="#e9eaee" stroke="#6b4a00" stroke-width="1.5"/>'+
+'<rect x="104" y="42" width="30" height="9" rx="3" fill="#e9eaee" stroke="#6b4a00" stroke-width="1.5"/>'+
+'<rect x="30" y="98" width="330" height="13" fill="#14213d"/>'+
+'<text x="190" y="108" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-size="11" font-weight="700" letter-spacing="3" fill="#ffd84d">STUDENT BUS PASS</text>'+
+'<path d="M30 70Q30 50 48 50H318Q338 50 346 72" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>'+
+'<g stroke="#3b3b3f" stroke-width="2.5">'+
+'<rect x="44" y="62" width="42" height="30" rx="4" fill="url(#glass)"/><rect x="92" y="62" width="42" height="30" rx="4" fill="url(#glass)"/>'+
+'<rect x="140" y="62" width="42" height="30" rx="4" fill="url(#glass)"/><rect x="188" y="62" width="42" height="30" rx="4" fill="url(#glass)"/>'+
+'<rect x="236" y="62" width="30" height="30" rx="4" fill="url(#glass)"/>'+
+'<rect x="272" y="60" width="30" height="48" rx="3" fill="url(#glass)"/>'+
+'<path d="M308 60H328Q338 60 342 74L348 94H308Z" fill="url(#glass)"/></g>'+
+'<g stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"><path d="M52 88L66 66M100 88L114 66M148 88L162 66M196 88L210 66M314 90L324 66"/></g>'+
+'<line x1="287" y1="60" x2="287" y2="108" stroke="#3b3b3f" stroke-width="2"/>'+
+'<rect x="312" y="52" width="30" height="7" rx="2" fill="#111"/>'+
+'<text x="327" y="58" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-size="6.5" font-weight="700" fill="#ffb300" letter-spacing="1">COLLEGE</text>'+
+'<path d="M350 66h12v10h-12z" fill="#2a2a2e"/><path d="M356 76v10" stroke="#2a2a2e" stroke-width="2"/>'+
+'<rect x="30" y="118" width="330" height="10" rx="3" fill="#2f3036"/>'+
+'<rect x="352" y="106" width="12" height="16" rx="3" fill="#2f3036"/>'+
+'<ellipse cx="354" cy="100" rx="13" ry="10" fill="url(#glow)"/><ellipse cx="352" cy="100" rx="5" ry="4" fill="#fff7c9" stroke="#6b4a00" stroke-width="1"/>'+
+'<rect x="29" y="96" width="5" height="10" rx="2" fill="#d12b2b"/>'+
+'<g><circle cx="96" cy="126" r="24" fill="#1f2028"/><circle cx="96" cy="126" r="19" fill="#141418"/><circle cx="96" cy="126" r="11" fill="url(#rim)"/><circle cx="96" cy="126" r="3" fill="#55575f"/>'+
+'<path d="M96 117V135M87 126H105M89.5 119.5L102.5 132.5M102.5 119.5L89.5 132.5" stroke="#6c6f78" stroke-width="1.4"/></g>'+
+'<g><circle cx="292" cy="126" r="24" fill="#1f2028"/><circle cx="292" cy="126" r="19" fill="#141418"/><circle cx="292" cy="126" r="11" fill="url(#rim)"/><circle cx="292" cy="126" r="3" fill="#55575f"/>'+
+'<path d="M292 117V135M283 126H301M285.5 119.5L298.5 132.5M298.5 119.5L285.5 132.5" stroke="#6c6f78" stroke-width="1.4"/></g>'+
+'</svg>';
+function renderAuth(){
+  var seg='<div class="seg" role="tablist">'+[["student","Student login"],["admin","Admin login"],["create","Create account"]].map(function(t){
+    return '<button type="button" role="tab" data-auth="'+t[0]+'" aria-selected="'+(authTab===t[0])+'">'+t[1]+'</button>';}).join("")+'</div>';
+  var body="";
+  if(authTab==="create"){
+    body='<form class="f" id="createForm" novalidate><h2>Create account</h2>'+
+    '<label>Full name (this is your username)<input id="c-name" autocomplete="name"></label>'+
+    '<label>College name<input id="c-college"></label>'+
+    '<div class="two"><label>Student ID<input id="c-sid"></label><label>Phone<input id="c-phone" inputmode="numeric" maxlength="10" autocomplete="tel"></label></div>'+
+    '<div class="two"><label>Password<input id="c-pw" type="password" autocomplete="new-password"></label><label>Confirm<input id="c-pw2" type="password" autocomplete="new-password"></label></div>'+
+    '<p class="err" id="authErr" role="alert"></p><button class="btn" type="submit">Create account</button></form>';
+  }else{
+    var adm=authTab==="admin";
+    body='<form class="f" id="loginForm" novalidate><h2>'+(adm?"Admin login":"Student login")+'</h2>'+
+    '<label>Username<input id="l-user" autocapitalize="none" autocomplete="username" placeholder="'+(adm?"admin":"Your full name")+'"></label>'+
+    '<label>Password<input id="l-pw" type="password" autocomplete="current-password"></label>'+
+    '<p class="err" id="authErr" role="alert"></p><button class="btn" type="submit">Log in</button>'+
+    (adm?'<p class="demo">Demo admin account: username <b>admin</b>, password <b>admin123</b></p>':'<p class="hint">New here? Open Create account first. Your full name is your username.</p>')+'</form>';
+  }
+  $("main").innerHTML=BUS+seg+(flash?'<p class="okmsg">'+esc(flash)+'</p>':"")+body;
+  flash="";
+}
+async function doCreate(){
+  var err=$("authErr");
+  var name=val("c-name").replace(/\s+/g," "),college=val("c-college"),sid=val("c-sid"),phone=val("c-phone"),user=normName(name),pw=$("c-pw").value,pw2=$("c-pw2").value;
+  if(!name||!college||!sid){err.textContent="Fill in name, college and student ID.";return;}
+  if(!/^\d{10}$/.test(phone)){err.textContent="Phone number must be exactly 10 digits.";return;}
+  if(name.length<3){err.textContent="Enter your full name.";return;}
+  if(data.users.some(function(u){return u.role==="student"&&normName(u.name)===user;})){err.textContent="An account with this full name already exists. Log in, or add your initial to the name.";return;}
+  if(pw.length<6){err.textContent="Password needs at least 6 characters.";return;}
+  if(pw!==pw2){err.textContent="The two passwords do not match.";return;}
+  var salt=newSalt();
+  data.users.push({id:data.nextUser++,role:"student",name:name,college:college,sid:sid,phone:phone,username:user,salt:salt,hash:await hashPw(pw,salt)});
+  save();authTab="student";flash="Account created. Log in with your username (full name) and password.";render();
+}
+async function doLogin(){
+  var err=$("authErr"),user=normName(val("l-user")),pw=$("l-pw").value;
+  var role=authTab==="admin"?"admin":"student";
+  var u=data.users.find(function(x){return x.role===role&&(x.username===user||normName(x.name)===user);});
+  if(!u||(await hashPw(pw,u.salt))!==u.hash){err.textContent="Wrong username or password.";return;}
+  me=u;data.session=u.id;save();tab=u.role==="admin"?"approvals":"apply";render();
+}
+function logout(){me=null;data.session=null;save();authTab="student";render();}
+
+/* student */
+function myApps(){return data.apps.filter(function(a){return a.userId===me.id;}).sort(function(a,b){return b.id-a.id;});}
+function renderStudent(){
+  var apps=myApps(),pending=apps.filter(function(a){return a.status==="PENDING";}).length;
+  setTabs([{k:"apply",label:"Apply"},{k:"status",label:"Status",badge:pending||""},{k:"pass",label:"My pass"}]);
+  var h="";
+  if(tab==="apply"){
+    if(pending){
+      h='<h2>Apply for bus pass</h2><div class="empty">You already have an application waiting for approval. Check the Status tab.</div>';
+    }else{
+      h='<h2>Apply for bus pass</h2><form class="f" id="applyForm" novalidate>'+
+      '<dl class="meta"><div><dt>Student</dt><dd>'+esc(me.name)+'</dd></div><div><dt>College</dt><dd>'+esc(me.college)+'</dd></div></dl>'+
+      '<div class="two"><label>From stop<input id="a-from" placeholder="Tambaram"></label><label>To stop<input id="a-to" placeholder="T Nagar"></label></div>'+
+      '<label>Pass starts on<input id="a-start" type="date" value="'+iso(new Date())+'"></label>'+
+      '<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Plan</legend><div class="types">'+
+      PLANS.map(function(p,i){return '<label><input type="radio" name="plan" value="'+p.k+'"'+(i===0?" checked":"")+'><span class="opt"><b>'+p.name+'</b><span>'+p.days+' days</span></span></label>';}).join("")+
+      '</div></fieldset><p class="err" id="formErr" role="alert"></p><button class="btn" type="submit">Submit application</button></form>';
+    }
+  }else if(tab==="status"){
+    h='<h2>Application status</h2>'+(flash?'<p class="okmsg">'+esc(flash)+'</p>':"")+
+      (apps.length?apps.map(function(a){return appCard(a,{timeline:true});}).join(""):'<div class="empty">No applications yet. Open the Apply tab to start.</div>');
+    flash="";
+  }else{
+    var ok=apps.filter(function(a){return a.status==="APPROVED";});
+    h='<h2>Digital bus pass</h2>';
+    if(!ok.length){h+='<div class="empty">You have no approved pass yet. Once the admin approves your application, it appears here.</div>';}
+    else{
+      var a=ok[0],s=passState(a);
+      h+='<article class="ticket dpass"><div class="t-head"><b>'+esc(a.passNo)+'</b><span class="pill '+s.cls+'">'+esc(s.text)+'</span></div><div class="t-body">'+
+      '<div class="big">'+esc(a.name)+'</div><div class="hint">'+esc(a.college)+' · ID '+esc(me.sid||"")+'</div>'+
+      '<div class="route"><span>'+esc(a.from)+'</span><i></i><span>'+esc(a.to)+'</span></div>'+
+      '<dl class="meta"><div><dt>Plan</dt><dd>'+esc(plan(a.plan).name)+'</dd></div><div><dt>Valid</dt><dd>'+fmt(a.validFrom)+" to "+fmt(a.validTo)+'</dd></div></dl>'+
+      '<div class="qr" id="qr"></div><div class="stamp pill '+s.cls+'" style="display:block">'+esc(s.msg)+'</div>'+
+      '<div class="clock" id="clock"></div></div></article>';
+    }
+  }
+  $("main").innerHTML=h;
+  if(tab==="pass"){
+    var o=apps.filter(function(a){return a.status==="APPROVED";})[0];
+    if(o){
+      var txt="BUSPASS|"+o.passNo+"|"+o.name+"|"+o.validTo;
+      try{new QRCode($("qr"),{text:txt,width:150,height:150,colorDark:"#14213d",colorLight:"#ffffff"});}
+      catch(e){$("qr").textContent=o.passNo;}
+      var tick=function(){var c=$("clock");if(c)c.textContent="Shown at "+new Date().toLocaleTimeString("en-IN");};
+      tick();clockTimer=setInterval(tick,1000);
+    }
+  }
+}
+function submitApply(){
+  var err=$("formErr"),from=val("a-from"),to=val("a-to"),start=val("a-start");
+  if(!from||!to){err.textContent="Enter both the From and To stops.";return;}
+  if(from.toLowerCase()===to.toLowerCase()){err.textContent="From and To stops must be different.";return;}
+  if(!start||start<iso(new Date())){err.textContent="Pick a start date from today onwards.";return;}
+  var k=document.querySelector('input[name="plan"]:checked').value;
+  data.apps.push({id:data.nextApp++,userId:me.id,name:me.name,college:me.college,from:from,to:to,plan:k,start:start,
+    status:"PENDING",appliedAt:Date.now()});
+  save();flash="Application submitted. The admin will review it.";tab="status";render();
+}
+
+/* admin */
+function renderAdmin(){
+  var pend=data.apps.filter(function(a){return a.status==="PENDING";});
+  setTabs([{k:"approvals",label:"Approvals",badge:pend.length||""},{k:"all",label:"All"},{k:"verify",label:"Verify"}]);
+  var h="";
+  if(tab==="approvals"){
+    h='<h2>Admin approval</h2>'+(pend.length?pend.slice().sort(function(a,b){return a.id-b.id;}).map(function(a){return appCard(a,{actions:true});}).join(""):'<div class="empty">No applications are waiting. New ones appear here.</div>');
+  }else if(tab==="all"){
+    var all=data.apps.slice().sort(function(a,b){return b.id-a.id;});
+    h='<h2>All applications</h2>'+(all.length?all.map(function(a){return appCard(a,{timeline:true});}).join(""):'<div class="empty">No applications yet.</div>');
+  }else{
+    h='<h2>Verify a pass</h2><p class="hint">Type the pass number shown on the student\'s digital pass.</p>'+
+    '<form class="f" id="verifyForm" novalidate><label>Pass number<input id="v-no" autocapitalize="characters" placeholder="BP2026-0001"></label><button class="btn" type="submit">Verify</button></form><div id="vOut"></div>';
+  }
+  $("main").innerHTML=h;
+}
+function decide(card,act){
+  var id=+card.dataset.id,a=data.apps.find(function(x){return x.id===id;});if(!a||a.status!=="PENDING")return;
+  if(act==="approve"){
+    var today=iso(new Date());
+    a.validFrom=a.start>today?a.start:today;
+    a.validTo=addDays(a.validFrom,plan(a.plan).days-1);
+    a.passNo="BP"+new Date().getFullYear()+"-"+String(data.nextPass++).padStart(4,"0");
+    a.status="APPROVED";a.decidedAt=Date.now();
+  }else{
+    var r=card.querySelector(".reason").value.trim();
+    if(!r){card.querySelector(".reason").focus();return;}
+    a.status="REJECTED";a.reason=r;a.decidedAt=Date.now();
+  }
+  save();renderAdmin();
+}
+function doVerify(){
+  var no=val("v-no").toUpperCase(),out=$("vOut");
+  var a=data.apps.find(function(x){return x.passNo===no;});
+  if(!a){out.innerHTML='<div class="empty">No pass with that number on this phone.</div>';return;}
+  var s=passState(a);
+  out.innerHTML='<p><span class="pill '+s.cls+'">'+esc(s.msg)+'</span></p>'+appCard(a,{});
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",function(e){
+  var t=e.target.closest("button");if(!t)return;
+  if(t.dataset.auth){authTab=t.dataset.auth;render();return;}
+  if(t.dataset.tab){tab=t.dataset.tab;render();window.scrollTo(0,0);return;}
+  var act=t.dataset.act;if(!act)return;
+  if(act==="logout")logout();
+  else if(act==="approve")decide(t.closest(".ticket"),"approve");
+  else if(act==="reject-open"){var b=t.closest(".ticket").querySelector(".reject-box");b.classList.toggle("on");if(b.classList.contains("on"))b.querySelector("input").focus();}
+  else if(act==="reject-go")decide(t.closest(".ticket"),"reject");
+});
+document.addEventListener("submit",function(e){
+  e.preventDefault();
+  var id=e.target.id;
+  if(id==="createForm")doCreate();
+  else if(id==="loginForm")doLogin();
+  else if(id==="applyForm")submitApply();
+  else if(id==="verifyForm")doVerify();
+});
+
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
+/* ---------- start ---------- */
+(async function(){
+  loadData();
+  await ensureAdmin();
+  if(data.session){me=userOf(data.session)||null;if(me)tab=me.role==="admin"?"approvals":"apply";}
+  render();
+})();
+</script>
+</body>
+</html>
